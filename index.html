@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>멤버들 몰래 치즈케이크 먹이기!</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #fef3c7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+    .game-container {
+      background: #ffffff;
+      padding: 1.5rem;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      position: relative;
+    }
+    .status-box {
+      font-size: 1.3rem;
+      font-weight: bold;
+      padding: 0.8rem;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      transition: all 0.3s;
+    }
+    .safe { background-color: #d1fae5; color: #065f46; }
+    .warning { background-color: #fee2e2; color: #991b1b; animation: pulse 0.5s infinite; }
+    
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .info-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #4b5563;
+      margin-bottom: 1rem;
+    }
+
+    .cake-btn {
+      background: #fef08a;
+      border: 4px solid #facc15;
+      border-radius: 50%;
+      width: 160px;
+      height: 160px;
+      font-size: 4rem;
+      cursor: pointer;
+      margin: 1rem auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 8px 0 #eab308;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+    .cake-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 4px 0 #eab308;
+    }
+
+    .message {
+      font-size: 0.95rem;
+      color: #6b7280;
+      min-height: 24px;
+      margin-top: 0.5rem;
+    }
+
+    .hidden { display: none; }
+    .start-btn, .restart-btn {
+      background: #f59e0b;
+      color: white;
+      border: none;
+      padding: 0.8rem 1.8rem;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-top: 1rem;
+      box-shadow: 0 4px 0 #b45309;
+    }
+    .start-btn:active, .restart-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #b45309;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-container">
+    <!-- 시작 화면 -->
+    <div id="start-screen">
+      <h1 style="font-size: 1.5rem; margin-bottom: 0.5rem; color: #b45309;">🍰 몰래 치즈케이크 먹이기</h1>
+      <p style="font-size: 0.95rem; color: #4b5563; margin-bottom: 1.5rem;">
+        멤버들이 딴곳을 볼 때 케이크를 클릭해서 먹여주세요!<br>
+        <strong>'👀 멤버들이 보는 중!'</strong>일 때 누르면 걸립니다!
+      </p>
+      <button class="start-btn" onclick="startGame()">게임 시작</button>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div id="game-screen" class="hidden">
+      <div id="status-box" class="status-box safe">🙈 멤버들이 딴짓하는 중...</div>
+      
+      <div class="info-bar">
+        <span>⏱️ 남은 시간: <span id="time">20</span>초</span>
+        <span>🍰 먹인 케이크: <span id="score">0</span>개</span>
+      </div>
+
+      <button class="cake-btn" onclick="feedCake()">🍰</button>
+      <div class="message" id="message">케이크를 눌러서 몰래 먹여주세요!</div>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div id="result-screen" class="hidden">
+      <h2 id="result-title" style="font-size: 1.5rem; margin-bottom: 0.5rem;"></h2>
+      <p id="result-desc" style="font-size: 1rem; color: #4b5563; margin-bottom: 1rem;"></p>
+      <button class="restart-btn" onclick="resetGame()">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    let score = 0;
+    let timeLeft = 20;
+    let isWatching = false;
+    let timer = null;
+    let watchTimer = null;
+
+    const startScreen = document.getElementById('start-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const resultScreen = document.getElementById('result-screen');
+    
+    const statusBox = document.getElementById('status-box');
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const messageEl = document.getElementById('message');
+
+    function startGame() {
+      startScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+
+      score = 0;
+      timeLeft = 20;
+      isWatching = false;
+      scoreEl.innerText = score;
+      timeEl.innerText = timeLeft;
+
+      // 1초마다 타이머 감소
+      timer = setInterval(() => {
+        timeLeft--;
+        timeEl.innerText = timeLeft;
+        if (timeLeft <= 0) {
+          endGame(true); // 시간 종료 (성공)
+        }
+      }, 1000);
+
+      // 멤버 시선 전환 루프 시작
+      scheduleWatchState();
+    }
+
+    // 멤버 시선 랜덤 전환 (1.5초~3.5초 간격)
+    function scheduleWatchState() {
+      if (timeLeft <= 0) return;
+
+      const nextTime = Math.random() * 2000 + 1500;
+      watchTimer = setTimeout(() => {
+        isWatching = !isWatching;
+        
+        if (isWatching) {
+          statusBox.innerText = "👀 멤버들이 보는 중!!";
+          statusBox.className = "status-box warning";
+          messageEl.innerText = "멈춰! 케이크를 주면 걸려요!";
+        } else {
+          statusBox.innerText = "🙈 멤버들이 딴짓하는 중...";
+          statusBox.className = "status-box safe";
+          messageEl.innerText = "지금이야! 케이크를 팍팍 주세여!";
+        }
+
+        scheduleWatchState();
+      }, nextTime);
+    }
+
+    // 케이크 클릭 함수
+    function feedCake() {
+      if (timeLeft <= 0) return;
+
+      if (isWatching) {
+        // 걸렸을 때
+        endGame(false);
+      } else {
+        // 성공적으로 먹였을 때
+        score++;
+        scoreEl.innerText = score;
+        messageEl.innerText = "우물우물... 맛있다! 😋";
+      }
+    }
+
+    // 게임 종료 처리
+    function endGame(isSuccess) {
+      clearInterval(timer);
+      clearTimeout(watchTimer);
+
+      gameScreen.classList.add('hidden');
+      resultScreen.classList.remove('hidden');
+
+      const resultTitle = document.getElementById('result-title');
+      const resultDesc = document.getElementById('result-desc');
+
+      if (!isSuccess) {
+        resultTitle.innerText = "🚨 헐, 멤버한테 걸렸다!";
+        resultTitle.style.color = "#dc2626";
+        resultDesc.innerText = `멤버들과 눈이 마주쳤습니다...\n최애에게 준 치즈케이크: 총 ${score}개`;
+      } else {
+        resultTitle.innerText = "🎉 미션 성공!";
+        resultTitle.style.color = "#059669";
+        resultDesc.innerText = `제한시간 동안 걸리지 않고 무사히 전달 완료!\n최애에게 준 치즈케이크: 총 ${score}개`;
+      }
+    }
+
+    function resetGame() {
+      startGame();
+    }
+  </script>
+</body>
+</html>
